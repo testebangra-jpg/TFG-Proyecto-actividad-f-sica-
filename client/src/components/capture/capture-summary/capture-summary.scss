@@ -1,0 +1,9 @@
+.capture-summary {
+  display: inline-block;
+  align-self: flex-start;
+  padding: var(--space-1) var(--space-4);
+  font-weight: 600;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+}

@@ -1,0 +1,53 @@
+.evolution-line {
+  &__text {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.evolution-chart {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin-block: var(--space-2);
+
+  &__band--low {
+    fill: var(--color-band-low, #93c5fd);
+    opacity: 0.15;
+  }
+
+  &__band--mid {
+    fill: var(--color-band-mid, #86efac);
+    opacity: 0.15;
+  }
+
+  &__band--high {
+    fill: var(--color-band-high, #fdba74);
+    opacity: 0.15;
+  }
+
+  &__ref {
+    stroke: var(--color-text-muted);
+    stroke-width: 0.5;
+    stroke-dasharray: 3 2;
+  }
+
+  &__line {
+    fill: none;
+    stroke: var(--color-primary, #3b82f6);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &__dot {
+    fill: var(--color-primary, #3b82f6);
+  }
+
+  &__label-x,
+  &__label-y {
+    fill: var(--color-text-muted);
+    font-size: 7px;
+    font-family: var(--font-body, sans-serif);
+  }
+}

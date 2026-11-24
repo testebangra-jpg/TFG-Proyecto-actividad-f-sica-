@@ -1,0 +1,56 @@
+@use "@/styles/mixins" as *;
+
+.app-shell__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) calc(var(--bottom-nav-height) + var(--space-6));
+
+  animation: rise-in 0.35s var(--ease);
+
+  &:focus {
+    outline: none;
+  }
+
+  @media print {
+    padding: 0;
+  }
+}
+
+@include from($breakpoint-md) {
+  .app-shell__main {
+    padding-inline: var(--space-8);
+  }
+}
+
+@include from($breakpoint-lg) {
+  .app-shell__main {
+    margin-left: var(--sidebar-width);
+    max-width: none;
+    padding: var(--space-8) clamp(var(--space-8), 4vw, 4rem);
+
+    > * {
+      width: 100%;
+      max-width: var(--layout-max-width);
+    }
+
+    @media print {
+      margin-left: 0;
+    }
+  }
+}
+
+// Entrada escalonada de las tarjetas de cada pantalla.
+.app-shell__main > * {
+  animation: rise-in 0.45s var(--ease) backwards;
+
+  &:nth-child(2) {
+    animation-delay: 0.08s;
+  }
+
+  &:nth-child(3) {
+    animation-delay: 0.16s;
+  }
+}

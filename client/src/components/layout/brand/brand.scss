@@ -1,0 +1,49 @@
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  &__logo {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    font-weight: 800;
+    color: var(--color-ink);
+    background: var(--color-accent);
+    border-radius: var(--radius-md);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    box-shadow: 2px 2px 0 rgb(255 255 255 / 85%);
+    transform: rotate(-6deg);
+    transition: transform 0.3s var(--ease);
+  }
+
+  &:hover &__logo {
+    transform: rotate(0);
+  }
+
+  &__name {
+    font-family: var(--font-display);
+    font-size: var(--font-size-lg);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+
+  &__tag {
+    display: none;
+    font-size: var(--font-size-xs);
+    color: rgb(255 255 255 / 65%);
+  }
+}
+
+@media (min-width: 64em) {
+  .brand {
+    flex-wrap: wrap;
+
+    &__tag {
+      display: block;
+      flex-basis: 100%;
+    }
+  }
+}

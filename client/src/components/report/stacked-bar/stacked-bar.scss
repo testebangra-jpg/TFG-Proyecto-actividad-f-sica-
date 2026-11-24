@@ -1,0 +1,40 @@
+.stacked-bar {
+  display: flex;
+  height: 1rem;
+  margin: var(--space-3) 0 var(--space-1);
+  overflow: hidden;
+  background: var(--color-border-soft);
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+
+  &__segment {
+    transform-origin: left;
+    animation: grow-x 0.8s var(--ease) backwards;
+
+    &--low {
+      background: var(--color-zone-low);
+    }
+
+    &--mid {
+      background: var(--color-zone-mid);
+    }
+
+    &--high {
+      background: var(--color-zone-high);
+    }
+  }
+
+  &__legend {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}

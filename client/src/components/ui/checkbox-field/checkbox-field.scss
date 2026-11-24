@@ -1,0 +1,47 @@
+.checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  cursor: pointer;
+
+  input {
+    display: grid;
+    place-content: center;
+    flex: none;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin: 0;
+    cursor: pointer;
+    appearance: none;
+    background: var(--color-surface);
+    border: 1.5px solid var(--color-ink);
+    border-radius: 0.4rem;
+    transition:
+      background-color 0.15s,
+      box-shadow 0.15s;
+
+    &::after {
+      content: "";
+      width: 0.7rem;
+      height: 0.4rem;
+      border: solid var(--color-ink);
+      border-width: 0 0 2.5px 2.5px;
+      transform: translateY(-1px) rotate(-45deg) scale(0);
+      transition: transform 0.15s var(--ease);
+    }
+
+    &:checked {
+      background: var(--color-accent);
+
+      &::after {
+        transform: translateY(-1px) rotate(-45deg) scale(1);
+      }
+    }
+
+    &:focus-visible {
+      outline: 0;
+      box-shadow: var(--ring-brand);
+    }
+  }
+}

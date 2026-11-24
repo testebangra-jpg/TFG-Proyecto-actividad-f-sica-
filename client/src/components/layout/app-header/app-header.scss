@@ -1,0 +1,133 @@
+@use "@/styles/mixins" as *;
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--header-height);
+  padding: var(--space-2) var(--space-4);
+  color: #fff;
+  background: var(--gradient-ink);
+  box-shadow: var(--shadow-md);
+
+  &__status {
+    margin-left: auto;
+    min-width: 0;
+    font-size: var(--font-size-xs);
+  }
+
+  &__user {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  &__avatar {
+    display: none;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    font-weight: 700;
+    color: var(--color-ink);
+    background: var(--color-accent);
+    border-radius: var(--radius-pill);
+  }
+
+  &__who {
+    display: none;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+
+    strong {
+      overflow: hidden;
+      font-size: var(--font-size-sm);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      @media (min-width: 64em) {
+        white-space: normal;
+      }
+    }
+
+    small {
+      color: rgb(255 255 255 / 70%);
+      font-size: var(--font-size-xs);
+    }
+  }
+
+  &__logout {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--tap-target);
+    height: var(--tap-target);
+    margin-left: auto;
+    color: #fff;
+    cursor: pointer;
+    background: rgb(255 255 255 / 10%);
+    border: 0;
+    border-radius: var(--radius-md);
+
+    &:hover {
+      background: rgb(255 255 255 / 20%);
+    }
+  }
+
+  @media print {
+    display: none;
+  }
+}
+
+@include from($breakpoint-sm) {
+  .app-header__avatar {
+    display: grid;
+  }
+
+  .app-header__who {
+    display: flex;
+  }
+}
+
+// Escritorio: barra lateral
+@include from($breakpoint-lg) {
+  .app-header {
+    position: fixed;
+    inset: 0 auto 0 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-6);
+    width: var(--sidebar-width);
+    padding: var(--space-6) var(--space-4);
+    background: var(--track-lanes), linear-gradient(180deg, var(--color-ink), #0a2a44);
+    box-shadow: none;
+
+    &__status {
+      order: 1;
+      margin: 0;
+    }
+
+    &__user {
+      order: 3;
+      padding: var(--space-3);
+      background: rgb(255 255 255 / 7%);
+      border: 1px solid rgb(255 255 255 / 10%);
+      border-radius: var(--radius-lg);
+    }
+
+    .main-nav {
+      order: 2;
+      flex: 1;
+    }
+
+    .connection-status {
+      flex-wrap: wrap;
+      white-space: normal;
+    }
+  }
+}
