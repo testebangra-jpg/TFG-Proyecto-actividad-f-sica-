@@ -15,3 +15,9 @@ export class DeactivateTeacherDto {
   @IsInt()
   traspasarA?: number;
 }
+
+export class AssignGroupsDto {
+  @ApiProperty({ description: 'Lista de IdGr a los que el docente tiene acceso', type: [Number] })
+  @IsInt({ each: true, message: 'Cada grupo debe ser un entero' })
+  grupos: number[];
+}

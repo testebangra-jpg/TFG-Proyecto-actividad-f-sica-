@@ -20,6 +20,22 @@ export class CreateStudentDto {
   duplicado?: 'misma' | 'otra';
 }
 
+export class ChangeGroupDto {
+  @ApiProperty({ description: 'Grupo de destino dentro del mismo centro' })
+  @IsInt({ message: 'Grupo no válido' })
+  idGr: number;
+}
+
+export class TransferDto {
+  @ApiProperty({ description: 'Centro de destino' })
+  @IsInt({ message: 'Centro no válido' })
+  idC: number;
+
+  @ApiProperty({ description: 'Grupo de destino en el centro de destino' })
+  @IsInt({ message: 'Grupo no válido' })
+  idGr: number;
+}
+
 export class LinkFamilyDto {
   @ApiProperty() @IsString({ message: 'Código obligatorio' }) codigo: string;
 }

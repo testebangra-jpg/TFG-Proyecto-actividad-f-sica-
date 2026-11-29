@@ -38,6 +38,15 @@ export class PdfService {
       doc.fontSize(10).fillColor('#222').text(p.mensaje, 50, doc.y).moveDown(0.8);
     }
 
+    if (report.historialAcademico.length > 1) {
+      doc.moveDown().fontSize(13).fillColor('#111').text('Historial académico');
+      doc.moveDown(0.3);
+      for (const h of report.historialAcademico) {
+        const estado = h.fechaBaja ? '' : ' (actual)';
+        doc.fontSize(10).fillColor('#444').text(`${h.cursoEscolar} · ${h.grupo} · ${h.centro}${estado}`);
+      }
+    }
+
     doc
       .fontSize(8)
       .fillColor('#777')

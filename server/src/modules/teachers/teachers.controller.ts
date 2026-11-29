@@ -4,7 +4,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Ctx, Roles } from '@/common/decorators';
 import { RequestContext } from '@/common/request-context';
 import { PROFILES } from '@/constants/profiles';
-import { CreateTeacherDto, DeactivateTeacherDto } from './dto';
+import { AssignGroupsDto, CreateTeacherDto, DeactivateTeacherDto } from './dto';
 import { TeachersService } from './teachers.service';
 
 @ApiTags('Docentes')
@@ -22,6 +22,12 @@ export class TeachersController {
   @Post()
   create(@Ctx() ctx: RequestContext, @Body() dto: CreateTeacherDto) {
     return this.teachers.create(ctx, dto);
+  }
+
+  @Post(':id/grupos')
+  @HttpCode(200)
+  assignGroups(@Ctx() ctx: RequestContext, @Param('id', ParseIntPipe) id: number, @Body() dto: AssignGroupsDto) {
+    return this.teachers.assignGroups(ctx, id, dto);
   }
 
   @Post(':id/baja')

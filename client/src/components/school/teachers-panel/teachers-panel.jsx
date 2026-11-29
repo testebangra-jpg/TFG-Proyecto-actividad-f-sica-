@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AssignGroups } from '@/components/school/assign-groups/assign-groups';
 import { TeachersTable } from '@/components/school/teachers-table/teachers-table';
 import { TransferNotice } from '@/components/school/transfer-notice/transfer-notice';
 import { Alert } from '@/components/ui/alert/alert';
@@ -7,17 +8,22 @@ import { EntityForm } from '@/components/ui/entity-form/entity-form';
 import { QueryState } from '@/components/ui/query-state/query-state';
 import { TEACHER_FIELDS } from '@/constants/forms';
 import { useFlashMessage } from '@/hooks/use-flash-message';
-import { useCreateTeacher, useDeactivateTeacher, useTeachers } from '@/hooks/use-teachers';
+import { useGroups } from '@/hooks/use-groups';
+import { useAssignTeacherGroups, useCreateTeacher, useDeactivateTeacher, useTeachers } from '@/hooks/use-teachers';
 
 export function TeachersPanel() {
   const teachersQuery = useTeachers();
+  const groupsQuery = useGroups();
   const createTeacher = useCreateTeacher();
   const deactivateTeacher = useDeactivateTeacher();
+  const assignGroups = useAssignTeacherGroups();
   const { flash, success, error } = useFlashMessage();
   const [formOpen, setFormOpen] = useState(false);
   const [transfer, setTransfer] = useState(null);
+  const [assigning, setAssigning] = useState(null);
 
   const teachers = teachersQuery.data ?? [];
+  const groups = groupsQuery.data ?? [];
 
   const create = async (values) => {
     try {
@@ -40,6 +46,16 @@ export function TeachersPanel() {
     }
   };
 
+  const saveGroups = async (grupos) => {
+    try {
+      await assignGroups.mutateAsync({ idPA: assigning.IdPA, grupos });
+      setAssigning(null);
+      success('Grupos asignados.');
+    } catch (e) {
+      error(e);
+    }
+  };
+
   return (
     <>
       <div>
@@ -50,7 +66,12 @@ export function TeachersPanel() {
         <EntityForm fields={TEACHER_FIELDS} submitting={createTeacher.isPending} onSubmit={create} onCancel={() => setFormOpen(false)} />
       )}
       <QueryState query={teachersQuery}>
-        <TeachersTable teachers={teachers} onDeactivate={(teacher) => deactivate(teacher.IdPA)} />
+        <TeachersTable
+          teachers={teachers}
+          groups={groups}
+          onDeactivate={(teacher) => deactivate(teacher.IdPA)}
+          onAssignGroups={setAssigning}
+        />
       </QueryState>
       {transfer && (
         <TransferNotice
@@ -60,6 +81,7 @@ export function TeachersPanel() {
           onCancel={() => setTransfer(null)}
         />
       )}
+      {assigning && <AssignGroups teacher={assigning} groups={groups} onSave={saveGroups} onCancel={() => setAssigning(null)} />}
     </>
   );
 }

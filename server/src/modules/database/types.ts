@@ -47,6 +47,15 @@ export interface Individuo {
   FechaBaja: string | null;
 }
 
+export interface Matricula {
+  IdM: number;
+  IdI: number;
+  IdC: number;
+  IdGr: number;
+  FechaAlta: string;
+  FechaBaja: string | null;
+}
+
 export interface VinculoFamilia {
   IdV: number;
   IdI: number;
@@ -101,6 +110,35 @@ export interface ReferenciaVersion {
 export interface ResultadoCalculo {
   Z: number | null;
   Percentil: number | null;
+}
+
+export interface AsignacionGrupo {
+  IdPA: number;
+  IdGr: number;
+  FechaAlta: string;
+}
+
+export interface Proyecto {
+  IdP: number;
+  Nombre: string;
+  Descripcion: string | null;
+  FechaInicio: string;
+  FechaFin: string | null;
+  FechaAlta: string;
+  FechaBaja: string | null;
+}
+
+export interface ProyectoCentro {
+  IdP: number;
+  IdC: number;
+  FechaAlta: string;
+}
+
+export interface ProyectoInvestigador {
+  IdP: number;
+  IdU: number;
+  Rol: string;
+  FechaAlta: string;
 }
 
 export type SqlValue = string | number | bigint | null;

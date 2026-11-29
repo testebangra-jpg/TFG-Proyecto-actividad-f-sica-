@@ -1,0 +1,28 @@
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      EXEC_ENVIRONMENT: PROD
+      ARAFIT_DATA_DIR: /app/data
+      ARAFIT_TOKEN_SECRET: ${ARAFIT_TOKEN_SECRET:?Falta ARAFIT_TOKEN_SECRET}
+      ARAFIT_ID_KEY: ${ARAFIT_ID_KEY:?Falta ARAFIT_ID_KEY}
+      PORT: "3000"
+      CORS_ORIGINS: ""
+    volumes:
+      - arafit-data:/app/data
+    expose:
+      - "3000"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    ports:
+      - "${ARAFIT_PORT:-8080}:80"
+    depends_on:
+      - api
+
+volumes:
+  arafit-data:

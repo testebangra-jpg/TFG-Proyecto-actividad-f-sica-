@@ -5,7 +5,7 @@ import { Response } from 'express';
 import { Ctx, Roles } from '@/common/decorators';
 import { RequestContext } from '@/common/request-context';
 import { PROFILES } from '@/constants/profiles';
-import { CreateStudentDto, LinkFamilyDto } from './dto';
+import { ChangeGroupDto, CreateStudentDto, LinkFamilyDto, TransferDto } from './dto';
 import { StudentsService } from './students.service';
 
 @ApiTags('Escolares')
@@ -39,6 +39,26 @@ export class StudentsController {
   @Roles(PROFILES.PRINCIPAL)
   deactivate(@Ctx() ctx: RequestContext, @Param('id', ParseIntPipe) id: number) {
     return this.students.deactivate(ctx, id);
+  }
+
+  @Post('escolares/:id/cambiar-grupo')
+  @HttpCode(200)
+  @Roles(PROFILES.PRINCIPAL)
+  changeGroup(@Ctx() ctx: RequestContext, @Param('id', ParseIntPipe) id: number, @Body() dto: ChangeGroupDto) {
+    return this.students.changeGroup(ctx, id, dto);
+  }
+
+  @Post('escolares/:id/transferir')
+  @HttpCode(200)
+  @Roles(PROFILES.PRINCIPAL, PROFILES.EDUCATION_ADMIN)
+  transfer(@Ctx() ctx: RequestContext, @Param('id', ParseIntPipe) id: number, @Body() dto: TransferDto) {
+    return this.students.transfer(ctx, id, dto);
+  }
+
+  @Get('escolares/:id/historial')
+  @Roles(PROFILES.PRINCIPAL, PROFILES.TEACHER)
+  enrollmentHistory(@Ctx() ctx: RequestContext, @Param('id', ParseIntPipe) id: number) {
+    return this.students.enrollmentHistory(ctx, id);
   }
 
   @Post('escolares/:id/codigo-familia')

@@ -51,3 +51,10 @@ export const ACTIVITY_EDIT_FIELDS = [
 ];
 
 export const EMPTY_STUDENT = { nif: '', nombre: '', apellido1: '', apellido2: '', fechaNac: '', sexo: 'F', idGr: '' };
+
+export const PROJECT_FIELDS = [
+  { name: 'nombre', label: 'Nombre del proyecto', required: true },
+  { name: 'descripcion', label: 'Descripción' },
+  { name: 'fechaInicio', label: 'Fecha de inicio', required: true, placeholder: 'AAAA-MM-DD' },
+  { name: 'fechaFin', label: 'Fecha de fin', placeholder: 'AAAA-MM-DD' },
+];

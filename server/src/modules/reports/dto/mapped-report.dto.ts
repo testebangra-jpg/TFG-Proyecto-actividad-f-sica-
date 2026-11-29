@@ -20,6 +20,14 @@ export interface TestReport {
   fueraDeRango?: boolean;
 }
 
+export interface EnrollmentRecord {
+  centro: string;
+  grupo: string;
+  cursoEscolar: string;
+  fechaAlta: string;
+  fechaBaja: string | null;
+}
+
 export interface IndividualReport {
   idI: number;
   escolar: string;
@@ -29,6 +37,7 @@ export interface IndividualReport {
   fechas: string[];
   referencia: { nombre: string; version: string; fuente: string | null } | null;
   pruebas: TestReport[];
+  historialAcademico: EnrollmentRecord[];
 }
 
 export interface GroupTestReport {

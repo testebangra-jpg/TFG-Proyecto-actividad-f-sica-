@@ -12,6 +12,7 @@ import { DatabaseModule } from './modules/database/database.module';
 import { ExportModule } from './modules/export/export.module';
 import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { ProjectsModule } from './modules/projects/projects.module';
 import { RecordsModule } from './modules/records/records.module';
 import { ReferencesModule } from './modules/references/references.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -42,6 +43,7 @@ import { TeachersModule } from './modules/teachers/teachers.module';
     CentersModule,
     ExportModule,
     HealthModule,
+    ProjectsModule,
     RecordsModule,
     ReferencesModule,
     ReportsModule,

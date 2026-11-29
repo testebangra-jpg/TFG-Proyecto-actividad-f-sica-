@@ -6,9 +6,9 @@ import { K_ANONYMITY, PROFILES } from '@/constants/profiles';
 import { AuditService } from '../audit/audit.service';
 import { CalculationService } from '../calculation/calculation.service';
 import { DatabaseService } from '../database/database.service';
-import { Actividad, Grupo, Individuo, ReferenciaVersion, Registro, ResultadoCalculo } from '../database/types';
+import { Actividad, Grupo, Individuo, Matricula, ReferenciaVersion, Registro, ResultadoCalculo } from '../database/types';
 import { IdentityService } from '../identity/identity.service';
-import { GroupReport, GroupTestReport, IndividualReport, TestReport } from './dto';
+import { EnrollmentRecord, GroupReport, GroupTestReport, IndividualReport, TestReport } from './dto';
 
 const MESSAGES: Record<Franja, string> = {
   baja: 'Hay margen para seguir mejorando: cada entrenamiento cuenta.',
@@ -139,6 +139,21 @@ export class ReportsService {
       }
     }
 
+    const historialAcademico: EnrollmentRecord[] = this.db
+      .all<Matricula & { Curso: string; Etiqueta: string; CursoEscolar: string; Centro: string }>(
+        `SELECT m.*, g.Curso, g.Etiqueta, g.CursoEscolar, c.Nombre AS Centro
+         FROM Matricula m JOIN Grupo g USING (IdGr) JOIN Centro c ON c.IdC = m.IdC
+         WHERE m.IdI = ? ORDER BY m.FechaAlta`,
+        idI,
+      )
+      .map((m) => ({
+        centro: m.Centro,
+        grupo: `${m.Curso} ${m.Etiqueta}`,
+        cursoEscolar: m.CursoEscolar,
+        fechaAlta: m.FechaAlta,
+        fechaBaja: m.FechaBaja,
+      }));
+
     return {
       idI,
       escolar: this.identity.fullName(idI),
@@ -148,6 +163,7 @@ export class ReportsService {
       fechas,
       referencia: ref ? { nombre: ref.Nombre, version: ref.Version, fuente: ref.Fuente } : null,
       pruebas,
+      historialAcademico,
     };
   }
 

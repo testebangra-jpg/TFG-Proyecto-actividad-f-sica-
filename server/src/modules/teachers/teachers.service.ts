@@ -4,8 +4,8 @@ import { RequestContext } from '@/common/request-context';
 import { now } from '@/common/utils/dates';
 import { AuditService } from '../audit/audit.service';
 import { DatabaseService } from '../database/database.service';
-import { PersAutorizado } from '../database/types';
-import { CreateTeacherDto, DeactivateTeacherDto } from './dto';
+import { Grupo, PersAutorizado } from '../database/types';
+import { AssignGroupsDto, CreateTeacherDto, DeactivateTeacherDto } from './dto';
 
 @Injectable()
 export class TeachersService {
@@ -14,8 +14,40 @@ export class TeachersService {
     private readonly audit: AuditService,
   ) {}
 
-  list(ctx: RequestContext): PersAutorizado[] {
-    return this.db.all<PersAutorizado>('SELECT * FROM PersAutorizado WHERE IdC = ? ORDER BY Apellido1', ctx.user.IdC);
+  list(ctx: RequestContext) {
+    const teachers = this.db.all<PersAutorizado>('SELECT * FROM PersAutorizado WHERE IdC = ? ORDER BY Apellido1', ctx.user.IdC);
+    return teachers.map((t) => ({
+      ...t,
+      grupos: this.db.all<{ IdGr: number }>('SELECT IdGr FROM AsignacionGrupo WHERE IdPA = ?', t.IdPA).map((r) => r.IdGr),
+    }));
+  }
+
+  assignGroups(ctx: RequestContext, idPA: number, dto: AssignGroupsDto) {
+    const teacher = this.db.get<PersAutorizado>(
+      'SELECT * FROM PersAutorizado WHERE IdPA = ? AND IdC = ? AND FechaBaja IS NULL',
+      idPA,
+      ctx.user.IdC as number,
+    );
+    if (!teacher) throw new NotFoundException({ error: 'No existe' });
+
+    for (const idGr of dto.grupos) {
+      if (!this.db.get<Grupo>('SELECT 1 FROM Grupo WHERE IdGr = ? AND IdC = ?', idGr, ctx.user.IdC as number))
+        throw new BadRequestException({ error: `Grupo ${idGr} no válido` });
+    }
+
+    const timestamp = now();
+    this.db.transaction(() => {
+      this.db.run('DELETE FROM AsignacionGrupo WHERE IdPA = ?', idPA);
+      for (const idGr of dto.grupos) {
+        this.db.run('INSERT INTO AsignacionGrupo (IdPA, IdGr, FechaAlta) VALUES (?,?,?)', idPA, idGr, timestamp);
+      }
+    });
+    this.audit.log(ctx, 'asignar_grupos', 'PersAutorizado', idPA, { grupos: dto.grupos });
+    return { ok: true };
+  }
+
+  teacherGroups(idPA: number): number[] {
+    return this.db.all<{ IdGr: number }>('SELECT IdGr FROM AsignacionGrupo WHERE IdPA = ?', idPA).map((r) => r.IdGr);
   }
 
   create(ctx: RequestContext, dto: CreateTeacherDto) {

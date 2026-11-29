@@ -72,7 +72,9 @@ export class SeedService {
 
     this.db.dropAuditTriggers();
     datos.exec(`DELETE FROM EventoAuditoria; DELETE FROM VinculoFamilia; DELETE FROM Resultado; DELETE FROM Registro;
-      DELETE FROM Individuo; DELETE FROM Grupo; DELETE FROM Usuario; DELETE FROM PersAutorizado; DELETE FROM Centro;
+      DELETE FROM Matricula; DELETE FROM AsignacionGrupo; DELETE FROM Individuo; DELETE FROM Grupo;
+      DELETE FROM ProyectoInvestigador; DELETE FROM ProyectoCentro; DELETE FROM Proyecto;
+      DELETE FROM Usuario; DELETE FROM PersAutorizado; DELETE FROM Centro;
       DELETE FROM ReferenciaValor; DELETE FROM ReferenciaVersion; DELETE FROM Actividad;`);
     identidad.exec('DELETE FROM Persona;');
     this.calculation.clearCache();
@@ -124,6 +126,64 @@ export class SeedService {
       [c2, '6.º Primaria', 'B', 11.5, true, pa3],
     ];
 
+    const groupIds: number[] = [];
+    for (const [c, curso, etq] of groups) {
+      groupIds.push(Number(insG.run(c, schoolYear, curso, etq).lastInsertRowid));
+    }
+
+    const insAG = datos.prepare('INSERT INTO AsignacionGrupo (IdPA, IdGr, FechaAlta) VALUES (?,?,?)');
+    insAG.run(pa1, groupIds[0], t);
+    insAG.run(pa1, groupIds[1], t);
+    insAG.run(pa1, groupIds[2], t);
+    insAG.run(pa2, groupIds[1], t);
+    insAG.run(pa2, groupIds[2], t);
+    insAG.run(pa3, groupIds[3], t);
+
+    // Grupos del curso anterior para simular historial de promoción y traslado.
+    const prevYear = '2025-2026';
+    const prevGr3P = Number(insG.run(c1, prevYear, '3.º Primaria', 'A').lastInsertRowid);
+    const prevGr5P = Number(insG.run(c2, prevYear, '5.º Primaria', 'B').lastInsertRowid);
+    const prevGr6P = Number(insG.run(c1, prevYear, '6.º Primaria', 'A').lastInsertRowid);
+
+    // --- Proyectos de investigación (demo) ---
+    const researchUser = this.db.get<{ IdU: number }>("SELECT IdU FROM Usuario WHERE Correo = 'investigacion@arafit.test'");
+    if (researchUser) {
+      const idP = Number(
+        datos
+          .prepare('INSERT INTO Proyecto (Nombre, Descripcion, FechaInicio, FechaFin, FechaAlta) VALUES (?,?,?,?,?)')
+          .run(
+            'ARAFIT Piloto 2026-2027',
+            'Estudio piloto de condición física en centros escolares de Aragón',
+            '2026-09-01',
+            '2027-06-30',
+            t,
+          ).lastInsertRowid,
+      );
+      datos.prepare('INSERT INTO ProyectoCentro (IdP, IdC, FechaAlta) VALUES (?,?,?)').run(idP, c1, t);
+      datos.prepare('INSERT INTO ProyectoCentro (IdP, IdC, FechaAlta) VALUES (?,?,?)').run(idP, c2, t);
+      datos
+        .prepare("INSERT INTO ProyectoInvestigador (IdP, IdU, Rol, FechaAlta) VALUES (?,?,'investigador_principal',?)")
+        .run(idP, researchUser.IdU, t);
+
+      // Proyecto cerrado del año anterior
+      const idP2 = Number(
+        datos
+          .prepare('INSERT INTO Proyecto (Nombre, Descripcion, FechaInicio, FechaFin, FechaAlta, FechaBaja) VALUES (?,?,?,?,?,?)')
+          .run(
+            'Estudio obesidad infantil 2025',
+            'Medición de IMC y perímetro de cintura en centros de Zaragoza',
+            '2025-01-15',
+            '2025-06-30',
+            t,
+            '2025-07-15',
+          ).lastInsertRowid,
+      );
+      datos.prepare('INSERT INTO ProyectoCentro (IdP, IdC, FechaAlta) VALUES (?,?,?)').run(idP2, c1, t);
+      datos
+        .prepare("INSERT INTO ProyectoInvestigador (IdP, IdU, Rol, FechaAlta) VALUES (?,?,'investigador',?)")
+        .run(idP2, researchUser.IdU, t);
+    }
+
     const acts = Object.fromEntries(this.db.all<Actividad>('SELECT * FROM Actividad').map((a) => [a.Clave, a]));
     const refValue = (idA: number, sexo: string, edad: number) => {
       const rows = datos
@@ -136,15 +196,18 @@ export class SeedService {
     };
 
     const insI = datos.prepare('INSERT INTO Individuo (IdC, IdGr) VALUES (?,?)');
+    const insM = datos.prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta) VALUES (?,?,?,?)');
     const insR = datos.prepare(
       `INSERT INTO Registro (IdI, IdA, IdPA, Lectura, FechaLectura, FechaAlta, EdadAnios, SexoReferencia, FueraDeRango, IdCliente, Valida)
        VALUES (?,?,?,?,?,?,?,?,0,?,1)`,
     );
     let n = 0;
     let lucia: number | null = null;
+    const studentMeta = new Map<number, { birth: string; sexo: 'M' | 'F'; zBase: number }>();
 
-    for (const [c, curso, etq, baseAge, measured, author] of groups) {
-      const idGr = insG.run(c, schoolYear, curso, etq).lastInsertRowid;
+    for (let gi = 0; gi < groups.length; gi++) {
+      const [c, curso, etq, baseAge, measured, author] = groups[gi];
+      const idGr = groupIds[gi];
       for (let k = 0; k < 24; k++) {
         n++;
         const sexo = k % 2 ? 'F' : 'M';
@@ -153,6 +216,7 @@ export class SeedService {
         const birthDays = Math.round((baseAge + (this.rnd() - 0.5) * 0.9) * 365.25);
         const birth = new Date(new Date(hoy).getTime() - birthDays * 86400000).toISOString().slice(0, 10);
         const idI = Number(insI.run(c, idGr).lastInsertRowid);
+        insM.run(idI, c, idGr, t);
         this.identity.register(idI, {
           nif: k % 5 === 4 ? null : syntheticNif(n),
           nombre,
@@ -165,6 +229,7 @@ export class SeedService {
         if (!measured) continue;
 
         const zBase = this.gauss() * 0.8;
+        studentMeta.set(idI, { birth, sexo, zBase });
         for (const [fecha, delta] of [
           [hace6m, -0.25],
           [hoy, 0],
@@ -181,11 +246,81 @@ export class SeedService {
       }
     }
 
+    // --- Historiales académicos de ejemplo (para la demo) ---
+    // Alumno 1 del grupo 4.º Primaria A: simular que el año pasado estaba en 3.º Primaria A.
+    const alumnoPromocion = this.db.get<{ IdI: number }>('SELECT IdI FROM Individuo WHERE IdGr = ? LIMIT 1', groupIds[0]);
+    if (alumnoPromocion) {
+      // Reescribimos su matrícula: primero 3.º Primaria (cerrada), luego 4.º Primaria (actual).
+      datos.prepare('DELETE FROM Matricula WHERE IdI = ?').run(alumnoPromocion.IdI);
+      datos
+        .prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta, FechaBaja) VALUES (?,?,?,?,?)')
+        .run(alumnoPromocion.IdI, c1, prevGr3P, '2025-09-01', '2026-06-20');
+      datos
+        .prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta) VALUES (?,?,?,?)')
+        .run(alumnoPromocion.IdI, c1, groupIds[0], '2026-09-01');
+    }
+
+    // Alumno 1 del grupo 1.º ESO A: simular que vino de 6.º Primaria en CEIP Río Ebro.
+    const alumnoEso = this.db.get<{ IdI: number }>('SELECT IdI FROM Individuo WHERE IdGr = ? LIMIT 1', groupIds[1]);
+    if (alumnoEso) {
+      datos.prepare('DELETE FROM Matricula WHERE IdI = ?').run(alumnoEso.IdI);
+      datos
+        .prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta, FechaBaja) VALUES (?,?,?,?,?)')
+        .run(alumnoEso.IdI, c1, prevGr6P, '2025-09-01', '2026-06-20');
+      datos.prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta) VALUES (?,?,?,?)').run(alumnoEso.IdI, c1, groupIds[1], '2026-09-01');
+    }
+
+    // Un alumno de 6.º Primaria B (IES Pirineos): simular que el año pasado estaba en 5.º Primaria B allí.
+    const alumnoTraslado = this.db.get<{ IdI: number }>('SELECT IdI FROM Individuo WHERE IdGr = ? LIMIT 1 OFFSET 2', groupIds[3]);
+    if (alumnoTraslado) {
+      datos.prepare('DELETE FROM Matricula WHERE IdI = ?').run(alumnoTraslado.IdI);
+      datos
+        .prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta, FechaBaja) VALUES (?,?,?,?,?)')
+        .run(alumnoTraslado.IdI, c2, prevGr5P, '2025-09-01', '2026-06-20');
+      datos
+        .prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta) VALUES (?,?,?,?)')
+        .run(alumnoTraslado.IdI, c2, groupIds[3], '2026-09-01');
+    }
+
+    // Lucía: simular que vino trasladada de IES Pirineos (5.º Primaria B) a CEIP Río Ebro (1.º ESO A).
     if (lucia) {
+      datos.prepare('DELETE FROM Matricula WHERE IdI = ?').run(lucia);
+      datos
+        .prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta, FechaBaja) VALUES (?,?,?,?,?)')
+        .run(lucia, c2, prevGr5P, '2025-09-01', '2026-03-15');
+      datos
+        .prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta, FechaBaja) VALUES (?,?,?,?,?)')
+        .run(lucia, c1, prevGr6P, '2026-03-15', '2026-06-20');
+      datos.prepare('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta) VALUES (?,?,?,?)').run(lucia, c1, groupIds[1], '2026-09-01');
+
       datos
         .prepare('INSERT INTO VinculoFamilia (IdI, IdU, CodigoHash, FechaAlta) VALUES (?,?,?,?)')
         .run(lucia, family, this.identity.hash(FAMILY_DEMO_CODE), t);
     }
+
+    // --- Mediciones del curso anterior para alumnos con historial ---
+    const prevOct = '2025-10-15';
+    const prevMar = '2026-03-01';
+    const prevClaves = ['peso', 'talla', 'salto', 'palier'];
+    const addPrevMeasurements = (idI: number, author: number, fechas: string[]) => {
+      const meta = studentMeta.get(idI);
+      if (!meta) return;
+      for (const fecha of fechas) {
+        const edad = (new Date(fecha).getTime() - new Date(meta.birth).getTime()) / (365.25 * 86400000);
+        for (const clave of prevClaves) {
+          const p = refValue(acts[clave].IdA, meta.sexo, edad);
+          const z = meta.zBase + this.gauss() * 0.6 - 0.5;
+          const raw = p.L === 0 ? p.M * Math.exp(p.S * z) : p.M * (1 + p.L * p.S * z) ** (1 / p.L);
+          insR.run(idI, acts[clave].IdA, author, +raw.toFixed(1), fecha, t, +edad.toFixed(2), meta.sexo, `seed-${idI}-${clave}-${fecha}`);
+        }
+      }
+    };
+
+    if (alumnoPromocion) addPrevMeasurements(alumnoPromocion.IdI, pa1, [prevOct, prevMar]);
+    if (alumnoEso) addPrevMeasurements(alumnoEso.IdI, pa1, [prevOct, prevMar]);
+    if (alumnoTraslado) addPrevMeasurements(alumnoTraslado.IdI, pa3, [prevOct, prevMar]);
+    if (lucia) addPrevMeasurements(lucia, pa3, [prevOct, prevMar]);
+
     this.calculation.recalculateAll(refId);
     this.db.createAuditTriggers();
     return { individuos: n, lucia };

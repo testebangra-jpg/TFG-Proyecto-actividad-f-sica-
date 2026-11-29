@@ -1,164 +1,151 @@
-# Mejoras implementadas tras la reunion
+# ARAFIT: mejoras realizadas y próximos pasos
 
-Resumen de los cambios realizados en el proyecto ARAFIT a partir del feedback de la reunion con los investigadores.
+## Guion para presentar el estado del proyecto
 
----
+### Para empezar
 
-## 1. Edicion de variables en el catalogo de pruebas
+> En esta iteración he incorporado varias mejoras para que ARAFIT sea más fácil de configurar y utilizar. He trabajado en el catálogo de pruebas, la carga de datos, la visualización de los resultados y la búsqueda de centros. También he separado las pruebas básicas de las avanzadas, pensando en que no todos los centros tienen los mismos recursos.
+>
+> Para seguir avanzando, hay algunas decisiones que necesitamos tomar con el equipo investigador, sobre todo en lo relativo a las referencias científicas, el traslado de escolares y el acceso con una identidad real.
 
-**Archivos modificados:**
-- `client/src/components/admin/activities-tab/activities-tab.jsx`
-- `client/src/components/ui/entity-form/entity-form.jsx`
-- `client/src/constants/forms.js`
-- `client/src/hooks/use-activities.js`
-- `client/src/services/activities.js`
+## Mejoras implementadas
 
-**Que se ha hecho:**
-- El endpoint `PUT /actividades/:id` ya existia en el backend pero no habia interfaz para usarlo.
-- Se ha anadido un boton **"Editar"** en cada fila de la tabla del catalogo de pruebas.
-- Al pulsar, se abre el formulario con los valores actuales precargados (nombre, unidad, rangos, alertas, nivel).
-- El campo `clave` no es editable (es inmutable por diseno).
-- El formulario generico `EntityForm` ahora acepta `initialValues` para la precarga y soporta campos tipo `select`.
+### 1. Catálogo de pruebas editable
 
----
+Ahora se puede editar una prueba desde el panel de administración, además de crearla. El formulario muestra sus valores actuales y permite modificar datos como el nombre, la unidad, los rangos, las alertas y el nivel. La clave interna de cada prueba no se puede cambiar.
 
-## 2. Niveles de variables: Basico y Avanzado
+**Qué aporta:** facilita mantener el catálogo actualizado sin tener que modificar los datos directamente.
 
-**Archivos modificados:**
-- `server/src/modules/database/schema.ts` — nueva columna `Nivel` en tabla `Actividad`
-- `server/src/modules/database/types.ts` — tipo `Nivel` en interfaz `Actividad`
-- `server/src/modules/activities/dto/activity.dto.ts` — campo `nivel` en DTOs de crear/actualizar
-- `server/src/modules/activities/activities.service.ts` — INSERT y UPDATE incluyen `Nivel`
-- `server/src/modules/seed/seed.data.ts` — cada prueba tiene su nivel asignado
-- `server/src/modules/seed/seed.service.ts` — INSERT con columna `Nivel`
-- `client/src/constants/forms.js` — campo selector de nivel en formularios
-- `client/src/components/admin/activities-tab/activities-tab.jsx` — columna "Nivel" en tabla
-- `client/src/components/capture/capture-filters/capture-filters.jsx` — pruebas agrupadas por nivel
+### 2. Pruebas básicas y avanzadas
 
-**Que se ha hecho:**
-- Se ha anadido la columna `Nivel TEXT NOT NULL DEFAULT 'basico'` a la tabla `Actividad`.
-- Cada prueba puede ser `basico` o `avanzado`. Clasificacion por defecto:
-  - **Basico:** Peso, Talla, Salto horizontal, Flexion de tronco, IMC.
-  - **Avanzado:** Perimetro de cintura, Dinamometria manual, Test 20m (palier).
-- En el **panel de administracion** se muestra la columna "Nivel" y se puede cambiar al editar.
-- En la **pagina de captura**, las pruebas se agrupan en `<optgroup>` ("Basicas" / "Avanzadas") para distinguirlas visualmente.
-- Los centros con menos recursos pueden centrarse en las pruebas basicas.
+Cada prueba se puede clasificar como básica o avanzada. Esa clasificación aparece en el panel de administración y también se utiliza para agrupar las opciones durante la captura.
 
----
+Como propuesta inicial, peso, talla, salto horizontal, flexión de tronco e IMC están en el nivel básico; perímetro de cintura, dinamometría manual y test de 20 metros están en el avanzado.
 
-## 3. Importacion masiva de datos desde CSV
+**Qué aporta:** cada centro puede organizar la recogida de medidas según los recursos de los que dispone. La clasificación actual es una propuesta y se puede revisar con el equipo investigador.
 
-**Archivos creados:**
-- `server/src/modules/export/dto/import.dto.ts` — DTO para las filas de importacion
-- `client/src/components/admin/import-tab/import-tab.jsx` — UI de importacion
-- `client/src/services/import.js` — llamada a la API
-- `client/src/hooks/use-import.js` — hook React Query
+### 3. Importación de registros desde CSV
 
-**Archivos modificados:**
-- `server/src/modules/export/export.service.ts` — metodos `import()` y `parseCsv()`
-- `server/src/modules/export/export.controller.ts` — endpoints `POST /export/import` y `POST /export/import/csv`
-- `server/src/modules/export/dto/index.ts` — reexport del DTO
-- `client/src/pages/admin/admin.jsx` — nueva pestana "Importar CSV"
+El panel de administración incluye una pestaña para importar un fichero CSV. La aplicación comprueba cada fila —por ejemplo, que el escolar y la prueba existan, que el valor sea numérico y que la fecha sea válida— y presenta un resumen de registros importados y rechazados, con el motivo de cada rechazo.
 
-**Que se ha hecho:**
-- Se han creado dos endpoints de importacion:
-  - `POST /export/import` — recibe un array JSON de registros.
-  - `POST /export/import/csv` — recibe texto CSV que se parsea automaticamente.
-- El CSV debe tener las cabeceras: `idI, prueba, valor, fecha` (y opcionalmente `observacion`).
-- Cada fila se valida individualmente:
-  - Escolar existe y no esta dado de baja.
-  - Prueba existe y no es derivada (como IMC).
-  - Valor es numerico.
-  - Fecha es valida y no futura.
-- Se calcula `FueraDeRango` y los percentiles automaticamente.
-- Si hay errores, se devuelve un informe detallado con la linea y motivo de cada rechazo.
-- Toda la importacion se ejecuta en transaccion (si hay error critico, se revierte).
-- Solo el rol **admin** puede importar datos.
-- En el **panel de administracion** hay una nueva pestana "Importar CSV" con:
-  - Selector de fichero CSV.
-  - Previsualizacion del numero de filas.
-  - Boton de importacion.
-  - Resumen de resultados (importados/rechazados) con detalle de errores.
+La importación también calcula los indicadores correspondientes y se reserva al perfil de administración.
 
----
+**Qué aporta:** permite incorporar varios registros de una vez y detectar errores antes de dar la carga por válida.
 
-## 4. Grafica de evolucion temporal (percentil)
+### 4. Gráfica de evolución del percentil
 
-**Archivos modificados:**
-- `client/src/components/report/evolution-line/evolution-line.jsx`
-- `client/src/components/report/evolution-line/evolution-line.scss`
+Cuando hay al menos dos mediciones con percentil, el informe muestra una gráfica de evolución. Incluye las fechas, una escala de percentiles y una referencia visual en el percentil 50. Se conserva también el texto del informe como alternativa accesible.
 
-**Que se ha hecho:**
-- El componente `EvolutionLine` ahora muestra una **grafica SVG** ademas del texto.
-- La grafica es un mini line-chart con:
-  - Eje Y: percentil (0-100) con marcas en 0, 25, 50, 75, 100.
-  - Eje X: fechas de medicion.
-  - Tres franjas de fondo coloreadas (baja/central/alta) para contexto visual.
-  - Linea de referencia punteada en el percentil 50.
-  - Puntos conectados mostrando la evolucion del percentil.
-- Se mantiene el texto debajo como respaldo accesible.
-- La grafica es responsive (usa viewBox SVG) y no requiere librerias externas.
-- Solo se muestra cuando hay 2 o mas mediciones con percentil calculado.
+**Qué aporta:** hace más fácil ver de un vistazo cómo han cambiado los resultados a lo largo del tiempo.
 
----
+### 5. Aviso para valores fuera de rango
 
-## 5. Indicador visual de dato fuera de rango en informes
+En los informes, los valores marcados como fuera del rango esperado se distinguen con un indicador visual y una explicación al pasar sobre él.
 
-**Archivos modificados:**
-- `client/src/components/report/test-card/test-card.jsx`
-- `client/src/components/report/test-card/test-card.scss`
+**Qué aporta:** ayuda a localizar mediciones que conviene revisar. El aviso señala un dato que merece atención; no sustituye la interpretación profesional.
 
-**Que se ha hecho:**
-- Cuando un dato tiene el flag `fueraDeRango`, se muestra un **indicador rojo "!"** junto al valor.
-- El indicador tiene tooltip "Valor fuera del rango esperado".
-- Permite a profesores y familias identificar rapidamente mediciones que pueden ser erroneas.
+### 6. Búsqueda de centros
 
----
+En la gestión de centros se puede filtrar por código, nombre o localidad.
 
-## 6. Filtro por codigo/nombre en la gestion de centros
+**Qué aporta:** permite encontrar un centro más rápidamente cuando la lista crece.
 
-**Archivos modificados:**
-- `client/src/components/admin/centers-tab/centers-tab.jsx`
+### 7. Formularios reutilizables
 
-**Que se ha hecho:**
-- Se ha anadido un **campo de filtro** en la pestana de centros del panel de administracion.
-- Filtra en tiempo real por codigo de centro, nombre o localidad.
-- Util cuando hay muchos centros dados de alta para encontrar uno rapidamente.
+El formulario común de la aplicación admite valores precargados y campos de selección. Esto permite reutilizarlo tanto para crear elementos como para editar los que ya existen.
 
----
+**Qué aporta:** mantiene una experiencia más coherente y evita repetir formularios para tareas parecidas.
 
-## 7. Formulario generico mejorado (EntityForm)
+### 8. Historial académico y traslados entre centros
 
-**Archivos modificados:**
-- `client/src/components/ui/entity-form/entity-form.jsx`
+Se ha implementado un sistema de matrículas que conserva el historial completo de cada escolar a lo largo de distintos cursos y centros. Cada vez que un escolar se crea, cambia de grupo o se trasfiere a otro centro, se registra una matrícula con fechas de alta y baja.
 
-**Que se ha hecho:**
-- El componente `EntityForm` ahora soporta:
-  - **Valores iniciales** (`initialValues`) para reutilizarlo en edicion, no solo en creacion.
-  - **Campos tipo `select`** con opciones configurables (`field.type === 'select'`).
-- Esto es reutilizable por cualquier formulario de la aplicacion.
+**Nuevos endpoints:**
+- `POST /escolares/:id/cambiar-grupo` — promoción de curso o cambio de sección dentro del mismo centro.
+- `POST /escolares/:id/transferir` — traslado a otro centro y grupo, conservando todo el historial.
+- `GET /escolares/:id/historial` — consulta del historial de matrículas con centro, grupo y curso escolar.
 
----
+**Cambios en informes:** el informe individual incluye ahora una sección de historial académico cuando el escolar ha tenido más de una matrícula (cambio de grupo o de centro). También aparece en el PDF.
 
-## Mejoras pendientes (requieren datos de los investigadores)
+**Qué aporta:** cuando un niño pasa de curso o se cambia de colegio, sus datos de mediciones se conservan vinculados a su historial. Se puede ver en qué centro y grupo estaba en cada momento, y todas las mediciones anteriores siguen disponibles en sus informes.
 
-Estas mejoras fueron solicitadas pero dependen de informacion externa:
+### 9. Asignación de grupos al profesorado
 
-| Mejora | Dependencia |
-|--------|-------------|
-| Percentiles reales (P3, P10, P90, P95, P97) | Lista de variables y rangos del equipo investigador |
-| Gestion de cambio de centro | Definir flujo de "traslado" con los investigadores |
-| OIDC (autenticacion real) | Configuracion del proveedor de identidad (Unizar u otro) |
-| Proyectos de investigacion como entidad | Definir requisitos concretos con los investigadores |
-| Revisar app Metric (Univ. Granada) | Articulo de Augusto Anguita en revista de Pediatria |
+Ahora cada docente se puede vincular a uno o varios grupos del centro. El profesorado solo ve los escolares, grupos e informes de los grupos que tiene asignados.
 
----
+**Nuevos endpoints:**
+- `POST /docentes/:id/grupos` — asigna una lista de grupos a un docente (perfil dirección).
+- `GET /docentes` — ahora devuelve también el campo `grupos` con los IDs asignados.
 
-## Verificacion
+**Cambios en la interfaz:** en la pestaña «Docentes» aparece una columna con los grupos asignados y un botón «Grupos» para abrir un selector con casillas de verificación.
 
-- Lint (Biome): OK, sin errores.
-- Build client (Vite): OK.
-- Build server (NestJS): OK.
-- Tests motor: 9/9 pasados.
-- Tests client: 22/22 pasados.
-- Tests server: fallas preexistentes por restriccion de red (sandbox), no relacionadas con estos cambios.
+**Qué aporta:** un profesor solo puede ver y medir a los alumnos de sus grupos, no a todos los del centro. La dirección del centro puede gestionar estas asignaciones.
+
+### 10. Proyectos de investigación
+
+Se ha implementado el concepto de proyecto de investigación con gestión completa. Un proyecto tiene nombre, descripción, fechas de inicio y fin, centros asociados e investigadores asignados.
+
+**Nuevos endpoints:**
+- `GET /proyectos` — lista de proyectos activos.
+- `GET /proyectos/:id` — detalle con centros e investigadores asignados.
+- `POST /proyectos` — crear proyecto (perfil admin).
+- `PUT /proyectos/:id` — editar proyecto.
+- `POST /proyectos/:id/baja` — desactivar proyecto.
+- `POST /proyectos/:id/centros` — asignar centros al proyecto.
+- `POST /proyectos/:id/investigadores` — asignar investigadores al proyecto.
+
+**Cambios en la interfaz:** nueva pestaña «Proyectos» en el panel de administración técnica para crear, ver y dar de baja proyectos.
+
+**Qué aporta:** permite organizar la actividad investigadora por proyectos, vincular centros e investigadores, y mantener un registro de los proyectos activos y finalizados. El perfil de investigación puede consultar los proyectos en los que participa.
+
+### 11. Despliegue con Docker Compose
+
+Se incluyen los ficheros `Dockerfile`, `Dockerfile.web`, `docker-compose.yml` y `nginx.conf` para desplegar la aplicación completa en contenedores.
+
+- El servicio `api` ejecuta el servidor NestJS con SQLite.
+- El servicio `web` sirve el frontend estático con nginx y hace proxy de `/api/` al servidor.
+- Los datos se persisten en un volumen Docker.
+- El contenedor del API ejecuta con un usuario no-root por seguridad.
+
+**Para desplegar:**
+```bash
+ARAFIT_TOKEN_SECRET=... ARAFIT_ID_KEY=... docker compose up --build
+```
+La aplicación queda disponible en el puerto 8080 (configurable con `ARAFIT_PORT`).
+
+**Qué aporta:** un despliegue reproducible y seguro, listo para un servidor de producción. Solo falta configurar TLS (certificado y proxy inverso externo o configuración directa en nginx).
+
+## Qué falta y qué necesitamos preparar
+
+### Temas que requieren definición del equipo investigador
+
+- **Referencias y rangos científicos:** facilitar la fuente acordada y los valores de referencia para cada variable, incluidos los percentiles que se quieran utilizar. Los datos actuales son sintéticos y sirven para demostración, no como referencia científica.
+- **Pruebas básicas y avanzadas:** confirmar si la clasificación propuesta es adecuada y qué pruebas debería incluir cada nivel.
+- **App Metric:** revisar el artículo de Augusto Anguita sobre la aplicación de la Universidad de Granada y acordar qué aspectos conviene comparar o incorporar.
+
+### Trabajo técnico pendiente
+
+- **Autenticación real (OIDC):** elegir el proveedor de identidad —por ejemplo, Unizar u otro— y acordar la configuración necesaria. El acceso disponible ahora es de demostración.
+- **TLS para producción:** configurar certificado y HTTPS en el proxy inverso.
+- **Validación de accesibilidad y rendimiento:** pasar una revisión con axe-core y medir el rendimiento con el volumen previsto de uso (por ejemplo, 600 escolares).
+- **Evolución de la infraestructura:** valorar la migración a PostgreSQL si el volumen de datos lo requiere.
+
+## Preguntas para cerrar en la reunión
+
+1. ¿Qué fuente científica y qué versión de los valores de referencia vamos a utilizar?
+2. ¿Confirmamos la propuesta de pruebas básicas y avanzadas? ¿Hay medidas que deban cambiar de nivel?
+3. ¿El flujo de traslado implementado (dirección o admin educativa inicia, se conserva historial completo) se ajusta a lo esperado?
+4. ¿La estructura de proyectos de investigación (nombre, descripción, fechas, centros, investigadores) cubre lo que necesitáis?
+5. ¿Qué proveedor de identidad se utilizará para OIDC y quién puede facilitar su configuración?
+6. ¿Qué alcance y prioridad damos a la accesibilidad, el rendimiento y la migración de base de datos?
+
+## Resumen para cerrar
+
+> La aplicación ya permite editar y clasificar las pruebas, importar registros en CSV, consultar la evolución de percentiles, localizar centros, conservar el historial académico de los escolares cuando cambian de curso o de centro, asignar grupos al profesorado para limitar el acceso a los datos, gestionar proyectos de investigación, y desplegarse con Docker Compose. El siguiente paso es validar las decisiones científicas y de uso con el equipo investigador; con esas definiciones podremos cerrar los rangos, la autenticación real y el certificado TLS para producción.
+
+## Verificación recogida en la iteración
+
+- Compilación del servidor (TypeScript): sin errores.
+- Tests del motor: 9/9 pasados.
+- Tests del cliente: 22/22 pasados.
+- Tests del servidor: 11/11 pasados.

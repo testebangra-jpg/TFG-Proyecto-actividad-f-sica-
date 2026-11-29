@@ -3,11 +3,12 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 
 import { RequestContext } from '@/common/request-context';
 import { isValidDate, now, today } from '@/common/utils/dates';
+import { PROFILES } from '@/constants/profiles';
 import { AuditService } from '../audit/audit.service';
 import { DatabaseService } from '../database/database.service';
-import { Grupo, Individuo, VinculoFamilia } from '../database/types';
+import { Grupo, Individuo, Matricula, VinculoFamilia } from '../database/types';
 import { IdentityService } from '../identity/identity.service';
-import { CreateStudentDto } from './dto';
+import { ChangeGroupDto, CreateStudentDto, TransferDto } from './dto';
 
 @Injectable()
 export class StudentsService {
@@ -17,8 +18,23 @@ export class StudentsService {
     private readonly audit: AuditService,
   ) {}
 
+  private assignedGroups(ctx: RequestContext): number[] | null {
+    if (ctx.user.Perfil !== PROFILES.TEACHER || !ctx.user.IdPA) return null;
+    const rows = this.db.all<{ IdGr: number }>('SELECT IdGr FROM AsignacionGrupo WHERE IdPA = ?', ctx.user.IdPA);
+    return rows.length ? rows.map((r) => r.IdGr) : null;
+  }
+
   // --- Grupos ---
   listGroups(ctx: RequestContext): Grupo[] {
+    const assigned = this.assignedGroups(ctx);
+    if (assigned) {
+      const placeholders = assigned.map(() => '?').join(',');
+      return this.db.all<Grupo>(
+        `SELECT * FROM Grupo WHERE IdC = ? AND IdGr IN (${placeholders}) ORDER BY Curso, Etiqueta`,
+        ctx.user.IdC,
+        ...assigned,
+      );
+    }
     return this.db.all<Grupo>('SELECT * FROM Grupo WHERE IdC = ? ORDER BY Curso, Etiqueta', ctx.user.IdC);
   }
 
@@ -40,16 +56,39 @@ export class StudentsService {
   }
 
   list(ctx: RequestContext, grupo?: number) {
-    const students = grupo
-      ? this.db.all<Individuo>('SELECT * FROM Individuo WHERE IdC = ? AND IdGr = ? ORDER BY IdI', ctx.user.IdC, grupo)
-      : this.db.all<Individuo>('SELECT * FROM Individuo WHERE IdC = ? ORDER BY IdI', ctx.user.IdC);
+    const assigned = this.assignedGroups(ctx);
+    let students: Individuo[];
+    if (grupo) {
+      if (assigned && !assigned.includes(grupo)) return [];
+      students = this.db.all<Individuo>('SELECT * FROM Individuo WHERE IdC = ? AND IdGr = ? ORDER BY IdI', ctx.user.IdC, grupo);
+    } else if (assigned) {
+      const placeholders = assigned.map(() => '?').join(',');
+      students = this.db.all<Individuo>(
+        `SELECT * FROM Individuo WHERE IdC = ? AND IdGr IN (${placeholders}) ORDER BY IdI`,
+        ctx.user.IdC,
+        ...assigned,
+      );
+    } else {
+      students = this.db.all<Individuo>('SELECT * FROM Individuo WHERE IdC = ? ORDER BY IdI', ctx.user.IdC);
+    }
     this.audit.log(ctx, 'listar', 'Individuo', null, { grupo: grupo ?? null });
     return students.map((i) => this.toDto(i));
   }
 
-  /** Datos mínimos para trabajar sin conexión (nombre y apellido; nunca NIF ni fecha de nacimiento). */
   listForFieldWork(ctx: RequestContext) {
-    return this.db.all<Individuo>('SELECT * FROM Individuo WHERE IdC = ? AND FechaBaja IS NULL ORDER BY IdI', ctx.user.IdC).map((i) => {
+    const assigned = this.assignedGroups(ctx);
+    let rows: Individuo[];
+    if (assigned) {
+      const placeholders = assigned.map(() => '?').join(',');
+      rows = this.db.all<Individuo>(
+        `SELECT * FROM Individuo WHERE IdC = ? AND FechaBaja IS NULL AND IdGr IN (${placeholders}) ORDER BY IdI`,
+        ctx.user.IdC,
+        ...assigned,
+      );
+    } else {
+      rows = this.db.all<Individuo>('SELECT * FROM Individuo WHERE IdC = ? AND FechaBaja IS NULL ORDER BY IdI', ctx.user.IdC);
+    }
+    return rows.map((i) => {
       const d = this.identity.personData(i.IdI);
       return { idI: i.IdI, idGr: i.IdGr, nombre: [d?.nombre, d?.apellido1].filter(Boolean).join(' ') };
     });
@@ -69,18 +108,68 @@ export class StudentsService {
       throw new ConflictException({ error: 'Posible duplicado', duplicadoDe: duplicate, escolar: this.toDto(existing) });
     }
 
+    const timestamp = now();
     const idI = this.db.transaction(() => {
       const id = this.db.run('INSERT INTO Individuo (IdC, IdGr) VALUES (?,?)', ctx.user.IdC as number, dto.idGr).lastInsertRowid;
       this.identity.register(id, { ...dto, idG: this.identity.genderId(dto.sexo) });
+      this.db.run('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta) VALUES (?,?,?,?)', id, ctx.user.IdC as number, dto.idGr, timestamp);
       return id;
     });
     this.audit.log(ctx, 'crear', 'Individuo', idI);
     return { status: 201, body: { idI } };
   }
 
+  changeGroup(ctx: RequestContext, idI: number, dto: ChangeGroupDto) {
+    const student = this.db.get<Individuo>('SELECT * FROM Individuo WHERE IdI = ? AND IdC = ?', idI, ctx.user.IdC as number);
+    if (!student) throw new NotFoundException({ error: 'No existe' });
+    const group = this.db.get<Grupo>('SELECT * FROM Grupo WHERE IdGr = ? AND IdC = ?', dto.idGr, ctx.user.IdC as number);
+    if (!group) throw new BadRequestException({ error: 'Grupo no válido' });
+    if (student.IdGr === dto.idGr) throw new BadRequestException({ error: 'El escolar ya pertenece a ese grupo' });
+
+    const timestamp = now();
+    this.db.transaction(() => {
+      this.db.run('UPDATE Matricula SET FechaBaja = ? WHERE IdI = ? AND FechaBaja IS NULL', timestamp, idI);
+      this.db.run('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta) VALUES (?,?,?,?)', idI, ctx.user.IdC as number, dto.idGr, timestamp);
+      this.db.run('UPDATE Individuo SET IdGr = ? WHERE IdI = ?', dto.idGr, idI);
+    });
+    this.audit.log(ctx, 'cambiar_grupo', 'Individuo', idI, { grupoAnterior: student.IdGr, grupoNuevo: dto.idGr });
+    return { ok: true };
+  }
+
+  transfer(ctx: RequestContext, idI: number, dto: TransferDto) {
+    const student = this.db.get<Individuo>('SELECT * FROM Individuo WHERE IdI = ? AND IdC = ?', idI, ctx.user.IdC as number);
+    if (!student) throw new NotFoundException({ error: 'No existe' });
+    const destCenter = this.db.get<{ IdC: number }>('SELECT IdC FROM Centro WHERE IdC = ? AND FechaBaja IS NULL', dto.idC);
+    if (!destCenter) throw new BadRequestException({ error: 'Centro de destino no válido' });
+    const destGroup = this.db.get<Grupo>('SELECT * FROM Grupo WHERE IdGr = ? AND IdC = ?', dto.idGr, dto.idC);
+    if (!destGroup) throw new BadRequestException({ error: 'Grupo de destino no válido' });
+
+    const timestamp = now();
+    this.db.transaction(() => {
+      this.db.run('UPDATE Matricula SET FechaBaja = ? WHERE IdI = ? AND FechaBaja IS NULL', timestamp, idI);
+      this.db.run('INSERT INTO Matricula (IdI, IdC, IdGr, FechaAlta) VALUES (?,?,?,?)', idI, dto.idC, dto.idGr, timestamp);
+      this.db.run('UPDATE Individuo SET IdC = ?, IdGr = ? WHERE IdI = ?', dto.idC, dto.idGr, idI);
+    });
+    this.audit.log(ctx, 'transferir', 'Individuo', idI, { centroAnterior: student.IdC, centroNuevo: dto.idC });
+    return { ok: true };
+  }
+
+  enrollmentHistory(ctx: RequestContext, idI: number) {
+    if (!this.db.get('SELECT 1 FROM Individuo WHERE IdI = ? AND IdC = ?', idI, ctx.user.IdC as number))
+      throw new NotFoundException({ error: 'No existe' });
+    return this.db.all<Matricula & { Curso: string; Etiqueta: string; CursoEscolar: string; Centro: string }>(
+      `SELECT m.*, g.Curso, g.Etiqueta, g.CursoEscolar, c.Nombre AS Centro
+       FROM Matricula m JOIN Grupo g USING (IdGr) JOIN Centro c ON c.IdC = m.IdC
+       WHERE m.IdI = ? ORDER BY m.FechaAlta`,
+      idI,
+    );
+  }
+
   deactivate(ctx: RequestContext, id: number) {
-    const r = this.db.run('UPDATE Individuo SET FechaBaja = ? WHERE IdI = ? AND IdC = ?', now(), id, ctx.user.IdC as number);
+    const timestamp = now();
+    const r = this.db.run('UPDATE Individuo SET FechaBaja = ? WHERE IdI = ? AND IdC = ?', timestamp, id, ctx.user.IdC as number);
     if (!r.changes) throw new NotFoundException({ error: 'No existe' });
+    this.db.run('UPDATE Matricula SET FechaBaja = ? WHERE IdI = ? AND FechaBaja IS NULL', timestamp, id);
     this.audit.log(ctx, 'baja', 'Individuo', id);
     return { ok: true };
   }
